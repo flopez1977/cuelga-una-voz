@@ -246,6 +246,7 @@ addEventListener('drop', e => { e.preventDefault(); recibir(e.dataTransfer.files
 /* ---------- Vídeo vertical ---------- */
 const cine = $('cine'), cg = cine.getContext('2d');
 let rodaje = null, resultado = null;
+const TACTIL = matchMedia('(pointer: coarse)').matches;   // en ordenador, Chrome abre el menú de compartir fuera de la ventana y sin WhatsApp: allí se guarda
 function filmar() {
   if (!window.MediaRecorder || !cine.captureStream) return aviso('Este navegador no graba vídeo. Guarda la bola y comparte el archivo.');
   const c = audio(), salida = c.createMediaStreamDestination(), flujo = cine.captureStream(30);
@@ -261,7 +262,7 @@ function filmar() {
     const ext = mr.mimeType.includes('mp4') ? 'mp4' : 'webm';
     resultado = new File([new Blob(trozos, { type: mr.mimeType.split(';')[0] })], archivo(ext), { type: mr.mimeType.split(';')[0] });
     $('hojaT').textContent = 'Vídeo listo'; $('bajar').hidden = false; $('cerrar').textContent = 'Cerrar';
-    if (navigator.canShare?.({ files: [resultado] })) { $('compartir').hidden = false; $('bajar').className = 'segundo'; }
+    if (TACTIL && navigator.canShare?.({ files: [resultado] })) { $('compartir').hidden = false; $('bajar').className = 'segundo'; }
   };
   // Sin una fuente activa desde el principio, la pista de sonido empieza tarde y se adelanta a la imagen.
   const hilo = c.createConstantSource(); hilo.offset.value = 0; hilo.connect(salida); hilo.start();
@@ -272,7 +273,7 @@ function filmar() {
 function cerrarHoja() { if (rodaje) { rodaje.cancelado = true; clearTimeout(rodaje.t); alAcabar = null; parar(); if (rodaje.mr.state !== 'inactive') rodaje.mr.stop(); } $('hoja').close(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && rodaje) { cerrarHoja(); aviso('El vídeo se paró al salir de la página. Hazlo otra vez sin cambiar de pestaña.'); } });
 $('video').onclick = filmar; $('cerrar').onclick = cerrarHoja; $('hoja').oncancel = e => { e.preventDefault(); cerrarHoja(); };
-$('bajar').onclick = () => bajar(resultado, resultado.name);
+$('bajar').onclick = () => { bajar(resultado, resultado.name); if (!TACTIL) $('hojaT').textContent = 'Guardado. Arrástralo a WhatsApp Web o a un correo.'; };
 $('compartir').onclick = async () => {
   try { await navigator.share({ files: [resultado] }); }
   catch (e) {
