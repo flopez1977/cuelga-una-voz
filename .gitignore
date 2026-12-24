@@ -1,0 +1,8 @@
+node_modules
+.DS_Store
+.playwright-mcp
+TIEMPOS.md
+LOG.md
+POST.txt
+encargo-tars.md
+entrega/
