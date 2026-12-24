@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare } from '../web/surco.js';
+import { N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare, suavizar, UP } from '../web/surco.js';
 
 const voz = Float32Array.from({ length: N }, (_, i) => .6 * Math.sin(i * .37) * Math.sin(i * .0011) + .3 * Math.sin(i * 1.9));
 const corr = (a, b) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] ** 2; bb += b[i] ** 2; } return ab / Math.sqrt(aa * bb); };
@@ -50,4 +50,13 @@ test('preparar: silencio no vale, voz corta sí', () => {
   assert.equal(prepare(new Float32Array(8000)), null);
   const out = prepare(voz.subarray(0, 16000).map(v => v * .05));
   assert.equal(out.length, N); assert.ok(out.every(v => Math.abs(v) <= 1)); assert.equal(PER * 64, N);
+});
+
+test('la reproducción no añade ruido por encima de la voz', () => {
+  const n = 8000, f = 2700, tono = Float32Array.from({ length: n }, (_, i) => Math.sin(2 * Math.PI * f * i / 8000));
+  const nivel = (x, hz) => { let a = 0, b = 0; for (let i = 600; i < x.length - 600; i++) { const w = 2 * Math.PI * hz * i / 48000; a += x[i] * Math.cos(w); b += x[i] * Math.sin(w); } return 20 * Math.log10(2 * Math.hypot(a, b) / (x.length - 1200) + 1e-9); };
+  const recta = Float32Array.from({ length: (n - 1) * UP }, (_, i) => { const k = Math.floor(i / UP), r = i / UP - k; return tono[k] * (1 - r) + tono[k + 1] * r; });
+  const limpio = suavizar(tono, n);
+  console.log('eco a 5300 Hz: antes', nivel(recta, 5300).toFixed(1), 'dB; ahora', nivel(limpio, 5300).toFixed(1), 'dB');
+  assert.ok(Math.abs(nivel(limpio, f)) < .5); assert.ok(nivel(limpio, 5300) < -55);
 });

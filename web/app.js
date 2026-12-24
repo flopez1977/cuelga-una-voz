@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { SR, SECONDS, N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare, lengthOf } from './surco.js';
+import { SR, SECONDS, N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare, lengthOf, suavizar, UP } from './surco.js';
 import { musica, TEMAS, MSR } from './musica.js';
 
 const $ = id => document.getElementById(id);
@@ -74,7 +74,7 @@ const cuerpo = new THREE.Group(); cuerpo.rotation.x = -Math.PI / 2; cuerpo.scale
 const hilo = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, LARGO - 1.22, 6), new THREE.MeshBasicMaterial({ color: '#b98f4e' }));
 hilo.position.y = -(LARGO - 1.22) / 2; pivote.add(hilo);
 
-let bola = null, malla = null, voz = new Float32Array(N), fin = 0, esTuya = false;
+let bola = null, malla = null, voz = new Float32Array(N), fin = 0, sonido = null, esTuya = false;
 
 function colgar(samples) {
   bola = buildBall(samples);
@@ -93,7 +93,7 @@ function colgar(samples) {
   if (malla) { malla.geometry.dispose(); cuerpo.remove(malla); }
   malla = new THREE.Mesh(g, [laca, metal]); cuerpo.add(malla);
   voz = readVoice(bola.positions);          // lo que suena se lee del relieve, no de la grabación original
-  fin = lengthOf(voz);
+  fin = lengthOf(voz); sonido = suavizar(voz, fin);
   dibujarSurco();
 }
 
@@ -136,7 +136,7 @@ function tocar(desde = 0, destino) {
   const salida = c.createGain(); salida.gain.value = .95; salida.connect(c.destination); if (destino) salida.connect(destino);
   const fuente = (datos, tasa, a) => { const b = c.createBuffer(1, datos.length, tasa), f = c.createBufferSource(); b.copyToChannel(datos, 0); f.buffer = b; f.connect(a); return f; };
   const m0 = c.currentTime + .04, entrada = onda && !desde ? ENTRADA : 0, t0 = m0 + entrada, tFin = t0 + (fin - desde) / SR;
-  const src = fuente(voz.subarray(0, fin), SR, salida); src.start(t0, desde / SR);
+  const src = fuente(sonido, SR * UP, salida); src.start(t0, desde / SR);
   const fuentes = [src]; let salto = 0;
   if (onda) {
     const nodo = c.createGain(); nodo.connect(salida);
@@ -260,6 +260,9 @@ function filmar() {
     $('hojaT').textContent = 'Vídeo listo'; $('bajar').hidden = false; $('cerrar').textContent = 'Cerrar';
     if (navigator.canShare?.({ files: [resultado] })) { $('compartir').hidden = false; $('bajar').className = 'segundo'; }
   };
+  // Sin una fuente activa desde el principio, la pista de sonido empieza tarde y se adelanta a la imagen.
+  const hilo = c.createConstantSource(); hilo.offset.value = 0; hilo.connect(salida); hilo.start();
+  mr.addEventListener('stop', () => hilo.stop());
   mr.start();
   rodaje.t = setTimeout(() => { tocar(0, salida); alAcabar = () => { rodaje.t = setTimeout(() => mr.state !== 'inactive' && mr.stop(), 1300); }; }, 900);
 }
