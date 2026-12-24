@@ -275,7 +275,7 @@ function componer() {
   do cg.font = `${t}px "Young Serif", Georgia, serif`; while (cg.measureText(quien).width > 620 && (t -= 2) > 26);
   cg.fillText(quien, 360, 1010);
   cg.font = '500 27px Figtree, sans-serif'; cg.fillStyle = '#e3b566'; cg.fillText('Su voz está tallada en la bola', 360, 1066);
-  cg.fillStyle = '#b5c4b4'; cg.font = '500 24px Figtree, sans-serif'; cg.fillText('flopez1977.github.io/cuelga-una-voz', 360, 1200);
+  cg.fillStyle = '#b5c4b4'; cg.font = '500 24px Figtree, sans-serif'; cg.fillText('voz.snsdesigns.es', 360, 1200);
 }
 
 /* ---------- Encuadre, gesto y bucle ---------- */
