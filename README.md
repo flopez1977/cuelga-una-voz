@@ -2,7 +2,7 @@
 
 Graba hasta ocho segundos de alguien a quien quieres. Su voz queda tallada en el relieve de una bola de Navidad en 3D. Tócala y suena.
 
-**Pruébala:** https://flopez1977.github.io/cuelga-una-voz/
+**Pruébala:** https://voz.snsdesigns.es/
 
 ## Cómo guarda la voz
 
