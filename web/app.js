@@ -119,29 +119,32 @@ function dibujarSurco() {
 }
 
 /* ---------- Sonido ---------- */
-let ac = null, sonando = null;
+let ac = null, sonando = null, frio = true;   // frio: el altavoz acaba de despertar o viene del micrófono
 const sesion = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} };   // iPhone: suena aunque esté en silencio
 function audio() {
-  ac ||= new (window.AudioContext || window.webkitAudioContext)();
-  if (ac.state !== 'running') ac.resume();
+  if (!ac) { sesion('playback'); ac = new (window.AudioContext || window.webkitAudioContext)(); }
+  if (ac.state !== 'running') { ac.resume(); frio = true; }
   return ac;
 }
-function parar() { if (sonando) { sonando.ultima.onended = null; for (const f of sonando.fuentes) try { f.stop(); } catch {} sonando.salida.disconnect(); sonando = null; } $('escuchar').textContent = esTuya ? 'Escuchar' : 'Escuchar esta'; }
+function parar() { if (sonando) { sonando.ultima.onended = null; const { fuentes, salida } = sonando, g = salida.gain, t = ac.currentTime; sonando = null;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .015);   // sin chasquido al cortar
+  for (const f of fuentes) try { f.stop(t + .03); } catch {} setTimeout(() => salida.disconnect(), 120); } $('escuchar').textContent = esTuya ? 'Escuchar' : 'Escuchar esta'; }
 const tema = () => document.querySelector('[name=musica]:checked').value;
 const ENTRADA = 1.9, COLA = 2.6, FONDO = .2;   // segundos de música antes y después; volumen mientras habla
 function tocar(desde = 0, destino) {
   if (!voz || !fin) return;
   parar(); const c = audio(), onda = musica(tema()); sesion('playback');
   if (desde >= fin - 200) desde = 0;
-  const salida = c.createGain(); salida.gain.value = .95; salida.connect(c.destination); if (destino) salida.connect(destino);
+  const salida = c.createGain(); salida.gain.value = 0; salida.connect(c.destination); if (destino) salida.connect(destino);
   const fuente = (datos, tasa, a) => { const b = c.createBuffer(1, datos.length, tasa), f = c.createBufferSource(); b.copyToChannel(datos, 0); f.buffer = b; f.connect(a); return f; };
-  const m0 = c.currentTime + .04, entrada = onda && !desde ? ENTRADA : 0, t0 = m0 + entrada, tFin = t0 + (fin - desde) / SR;
+  const m0 = c.currentTime + (frio ? .3 : .04), entrada = onda && !desde ? ENTRADA : 0, t0 = m0 + entrada, tFin = t0 + (fin - desde) / SR;
+  frio = false; salida.gain.setValueAtTime(0, m0); salida.gain.linearRampToValueAtTime(.95, m0 + .008);
   const src = fuente(sonido, SR * UP, salida); src.start(t0, desde / SR);
   const fuentes = [src]; let salto = 0;
   if (onda) {
     const nodo = c.createGain(); nodo.connect(salida);
     const v = nodo.gain, mus = fuente(onda, MSR, nodo);
-    if (entrada) { v.setValueAtTime(.9, m0); v.setValueAtTime(.9, t0 - .5); v.linearRampToValueAtTime(FONDO, t0); }
+    if (entrada) { v.setValueAtTime(.9, m0); v.setValueAtTime(.9, t0 - .1); v.linearRampToValueAtTime(FONDO, t0 + .2); }   // la música cede cuando la voz ya ha entrado: si baja antes, se oye un hueco
     else { salto = ENTRADA + desde / SR; v.setValueAtTime(0, m0); v.linearRampToValueAtTime(FONDO, m0 + .2); }
     v.setValueAtTime(FONDO, tFin); v.linearRampToValueAtTime(.75, tFin + .5); v.setValueAtTime(.75, tFin + 1.2); v.linearRampToValueAtTime(0, tFin + COLA);
     mus.start(m0, salto); mus.stop(tFin + COLA + .05); fuentes.push(mus);
@@ -160,7 +163,7 @@ let rec = null, pidiendo = false;
 async function grabar() {
   if (rec) return rec.parar();
   if (pidiendo) return;
-  parar(); const c = audio(); sesion('play-and-record');
+  parar(); const c = audio(); sesion('play-and-record'); frio = true;
   if (!window.MediaRecorder || !navigator.mediaDevices) return aviso('Este navegador no permite grabar aquí. Usa una nota de voz.');
   let flujo; pidiendo = true;
   try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
@@ -250,7 +253,7 @@ function filmar() {
   const tipo = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
   let mr; const trozos = [];
   try { mr = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 6e6 }); } catch { return aviso('Este navegador no graba vídeo. Guarda la bola y comparte el archivo.'); }
-  resultado = null; $('hojaT').textContent = 'Grabando el vídeo…'; $('compartir').hidden = $('bajar').hidden = true; $('cerrar').textContent = 'Cancelar';
+  resultado = null; $('bajar').className = 'principal'; $('hojaT').textContent = 'Grabando el vídeo…'; $('compartir').hidden = $('bajar').hidden = true; $('cerrar').textContent = 'Cancelar';
   parar(); lienzo.style.visibility = 'hidden'; rodaje = { mr, cancelado: false }; tamano(); $('hoja').showModal();
   mr.ondataavailable = e => e.data.size && trozos.push(e.data);
   mr.onstop = () => {
@@ -270,7 +273,14 @@ function cerrarHoja() { if (rodaje) { rodaje.cancelado = true; clearTimeout(roda
 document.addEventListener('visibilitychange', () => { if (document.hidden && rodaje) { cerrarHoja(); aviso('El vídeo se paró al salir de la página. Hazlo otra vez sin cambiar de pestaña.'); } });
 $('video').onclick = filmar; $('cerrar').onclick = cerrarHoja; $('hoja').oncancel = e => { e.preventDefault(); cerrarHoja(); };
 $('bajar').onclick = () => bajar(resultado, resultado.name);
-$('compartir').onclick = () => navigator.share({ files: [resultado] }).catch(() => {});
+$('compartir').onclick = async () => {
+  try { await navigator.share({ files: [resultado] }); }
+  catch (e) {
+    if (e.name === 'AbortError') return;   // la persona ha cerrado el menú
+    $('hojaT').textContent = 'No se ha podido compartir. Guárdalo y mándalo desde tu galería o tus archivos.';
+    $('compartir').hidden = true; $('bajar').className = 'principal';
+  }
+};
 function componer() {
   cg.drawImage(lienzo, 0, 0, 720, 1280);
   cg.textAlign = 'center'; cg.fillStyle = '#f4ead6';
