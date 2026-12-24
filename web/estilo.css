@@ -66,8 +66,7 @@ dialog h2 { font-size: 1.4rem; }
 
 @media (max-width: 820px) {
   .escena { align-items: flex-end; }
-  .marca { left: 1.25rem; top: calc(.75rem + env(safe-area-inset-top)); }
-  .marca img { height: 30px; }
+  .marca { display: none; }
   .mando { width: auto; margin: 0; padding: 0 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); padding-top: 47svh; gap: .8rem; }
   h1 br { display: none; }
   h1 { font-size: clamp(2.2rem, 11.6vw, 3.6rem); white-space: nowrap; }
