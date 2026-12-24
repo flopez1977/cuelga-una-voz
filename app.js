@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { SR, SECONDS, N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare, lengthOf, suavizar, UP } from './surco.js?v=fe87173';
-import { musica, TEMAS, MSR } from './musica.js?v=fe87173';
+import { SR, SECONDS, N, PER, R, buildBall, readVoice, toSTL, fromSTL, kAt, prepare, lengthOf, suavizar, UP } from './surco.js?v=6c78bc1';
+import { musica, TEMAS, MSR } from './musica.js?v=6c78bc1';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -351,7 +351,7 @@ scene.background = new THREE.Color('#0b1a16');
 
 async function ejemplo(conTexto = true) {
   try {
-    const d = new DataView(await (await fetch('ejemplo.wav?v=fe87173')).arrayBuffer()); let o = 12;       // WAV propio: PCM mono de 16 bits a 8 kHz
+    const d = new DataView(await (await fetch('ejemplo.wav?v=6c78bc1')).arrayBuffer()); let o = 12;       // WAV propio: PCM mono de 16 bits a 8 kHz
     while (d.getUint32(o, false) !== 0x64617461) o += 8 + d.getUint32(o + 4, true);
     const n = d.getUint32(o + 4, true) / 2, s = Float32Array.from({ length: n }, (_, i) => d.getInt16(o + 8 + i * 2, true) / 32768);
     esTuya = false; $('tuya').hidden = true; $('intro').hidden = false; $('grabar').className = 'principal'; $('grabar').textContent = 'Grabar una voz'; $('escuchar').className = 'segundo';
