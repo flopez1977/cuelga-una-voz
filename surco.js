@@ -148,9 +148,28 @@ export function prepare(input) {
   while (b > a + W && !loud(b - W)) b -= W;
   a = Math.max(0, a - 400); b = Math.min(x.length, b + 800, a + N);
   let e = 0; for (let i = a; i < b; i++) e += x[i] * x[i];
-  const g = Math.min(.2 / Math.sqrt(e / (b - a)), 60), out = new Float32Array(N);
-  for (let i = a; i < b; i++) out[i - a] = Math.tanh(x[i] * g) * Math.min(1, (i - a) / 80, (b - i) / 200);
+  let pico = 0; for (let i = a; i < b; i++) pico = Math.max(pico, Math.abs(x[i]));
+  const g = Math.min(.2 / Math.sqrt(e / (b - a)), 1.3 / pico, 60), out = new Float32Array(N);
+  for (let i = a; i < b; i++) out[i - a] = tope(x[i] * g) * Math.min(1, (i - a) / 80, (b - i) / 200);
   return out;
+}
+
+// Limpio hasta 0,6; solo redondea los picos.
+const tope = v => { const m = Math.abs(v); return m < .6 ? v : Math.sign(v) * (.6 + .38 * Math.tanh((m - .6) / .38)); };
+
+// Pasa de 8.000 a 48.000 muestras por segundo con un filtro sinc. El navegador lo haría en línea recta y suena metálico.
+export const UP = 6;
+export function suavizar(s, n) {
+  const T = 20, o = new Float32Array(n * UP);
+  for (let f = 0; f < UP; f++) {
+    const h = new Float32Array(2 * T); let suma = 0;
+    for (let j = 0; j < 2 * T; j++) {
+      const d = j - T + 1 - f / UP, w = d / T, a = Math.PI * d * .96;
+      h[j] = (Math.abs(d) < 1e-9 ? 1 : Math.sin(a) / a) * (.42 + .5 * Math.cos(Math.PI * w) + .08 * Math.cos(2 * Math.PI * w)); suma += h[j];
+    }
+    for (let i = 0; i < n; i++) { let v = 0; for (let j = 0; j < 2 * T; j++) v += h[j] * (s[i + j - T + 1] || 0); o[i * UP + f] = v / suma; }
+  }
+  return o;
 }
 
 export function lengthOf(s) { let e = N; while (e > 0 && Math.abs(s[e - 1]) < .01) e--; return Math.min(N, e + 400); }
